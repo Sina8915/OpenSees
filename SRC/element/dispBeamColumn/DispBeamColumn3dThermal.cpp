@@ -1179,13 +1179,16 @@ DispBeamColumn3dThermal::getResistingForce()
     }
 
   }
-  if (counterTemperature == 1)//thermal load at first step
-	{
-	for ( int i=0; i<5; i++)
-    q(i) +=residThermal[i];
-
+  // The thermal strain is already removed fibre by fibre in the section
+  // (FiberSection3dThermal::setTrialSectionDeformation: strain - ThermalElongation),
+  // so the section stress resultants above already contain the thermal effect.
+  // Adding residThermal (the total restrained thermal force, -sum(E*A*eps_th)) here
+  // counted it a second time in the first resisting-force evaluation of every step:
+  // spurious reaction EA*alpha*dT in a heated cantilever, and a first Newton iterate
+  // overshooting by the whole accumulated thermal elongation (failure when the free
+  // thermal strain reaches fp(T)/E(T) with Steel01Thermal/Steel02Thermal).
+  if (counterTemperature == 1)
 	counterTemperature++;
-	}
 
 
   q(0) += q0[0];
