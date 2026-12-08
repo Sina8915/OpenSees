@@ -344,6 +344,7 @@
 #define SEC_TAG_FiberSection3d		        10
 #define SEC_TAG_FiberSectionWarping3d		        1010
 #define SEC_TAG_FiberSectionAsym3d		        1011
+#define SEC_TAG_FiberSectionWarping3dThermal	        1012
 #define SEC_TAG_NDFiberSection3d		         1000
 #define SEC_TAG_FiberSectionGJ		        11
 #define SEC_TAG_BeamFiberSection	        12
@@ -723,6 +724,7 @@
 #define ELE_TAG_DispBeamColumnNL3d        640
 #define ELE_TAG_DispBeamColumnWarping3d        641
 #define ELE_TAG_DispBeamColumnAsym3d           642
+#define ELE_TAG_DispBeamColumnWarping3dThermal 643
 #define ELE_TAG_HingedBeam2d            65
 #define ELE_TAG_HingedBeam3d            66
 #define ELE_TAG_TwoPointHingedBeam2d    67
