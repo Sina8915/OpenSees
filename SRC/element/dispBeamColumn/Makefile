@@ -9,6 +9,7 @@ OBJS       = DispBeamColumn2d.o \
 	DispBeamColumn2dWithSensitivity.o \
 	DispBeamColumn3dWithSensitivity.o \
 	DispBeamColumnWarping3d.o \
+	DispBeamColumnWarping3dThermal.o \
 	DispBeamColumnAsym3d.o \
 	AxEqDispBeamColumn2d.o \
 	TimoshenkoBeamColumn2d.o \
