@@ -239,7 +239,10 @@ FiberSectionWarping3dThermal::setTrialSectionDeformation(const Vector &deforms)
     double omig = matData[4*i+3];
     double r2 = y*y + z*z;
 
-    // total strain (FiberSectionWarping3d, with the second-order terms)
+    // total strain (FiberSectionWarping3d, with the second-order terms). The tangent below is
+    // d(s)/d(e) with s = [int(sig), -int(sig y), -int(sig z), int(sig r2), -int(sig omega), T]: the
+    // omega couplings are -omega, +y omega, +z omega, -r2 omega (FiberSectionWarping3d has the opposite
+    // signs; they vanish for a symmetric elastic section but not once the fibres yield unevenly)
     double strain = d0 - y*d1 - z*d2 - omig*d3 + 0.5*d5*d5 + 0.5*d6*d6 + 0.5*r2*d4*d4 - y*d7*d2 + z*d7*d1;
     fiberEps[i] = strain;
 
@@ -254,16 +257,16 @@ FiberSectionWarping3dThermal::setTrialSectionDeformation(const Vector &deforms)
     kData[1]  += -y*value;
     kData[2]  += -z*value;
     kData[3]  += r2*value;
-    kData[4]  += omig*value;
+    kData[4]  += -omig*value;
     kData[7]  += y*y*value;
     kData[8]  += y*z*value;
     kData[9]  += -y*r2*value;
-    kData[10] += -y*omig*value;
+    kData[10] += y*omig*value;
     kData[14] += z*z*value;
     kData[15] += -z*r2*value;
-    kData[16] += -z*omig*value;
+    kData[16] += z*omig*value;
     kData[21] += r2*r2*value;
-    kData[22] += omig*r2*value;
+    kData[22] += -omig*r2*value;
     kData[28] += omig*omig*value;
 
     double fs0 = stress * A;
@@ -301,16 +304,16 @@ FiberSectionWarping3dThermal::sumFibres(bool initial)
     kData[1]  += -y*value;
     kData[2]  += -z*value;
     kData[3]  += r2*value;
-    kData[4]  += omig*value;
+    kData[4]  += -omig*value;
     kData[7]  += y*y*value;
     kData[8]  += y*z*value;
     kData[9]  += -y*r2*value;
-    kData[10] += -y*omig*value;
+    kData[10] += y*omig*value;
     kData[14] += z*z*value;
     kData[15] += -z*r2*value;
-    kData[16] += -z*omig*value;
+    kData[16] += z*omig*value;
     kData[21] += r2*r2*value;
-    kData[22] += omig*r2*value;
+    kData[22] += -omig*r2*value;
     kData[28] += omig*omig*value;
     if (!initial) {
       double fs0 = theMat->getStress() * A;
