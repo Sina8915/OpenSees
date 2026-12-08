@@ -24,6 +24,7 @@ target_sources(OPS_Material
     FiberSection2dThermal.cpp
     FiberSection3d.cpp
     FiberSectionWarping3d.cpp    
+    FiberSectionWarping3dThermal.cpp
     FiberSectionAsym3d.cpp
     FiberSection3dThermal.cpp
     FiberSectionGJ.cpp
@@ -62,6 +63,7 @@ target_sources(OPS_Material
     FiberSection2dThermal.h
     FiberSection3d.h
     FiberSectionWarping3d.h    
+    FiberSectionWarping3dThermal.h
     FiberSectionAsym3d.h
     FiberSection3dThermal.h
     FiberSectionGJ.h

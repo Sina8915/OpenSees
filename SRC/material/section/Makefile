@@ -23,6 +23,7 @@ OBJS       = SectionForceDeformation.o \
 	FiberSection2dThermal.o \
 	FiberSection3d.o \
 	FiberSectionWarping3d.o \
+	FiberSectionWarping3dThermal.o \
 	FiberSectionAsym3d.o \
 	Bidirectional.o \
 	Elliptical.o \
