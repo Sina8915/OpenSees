@@ -542,9 +542,13 @@ DispBeamColumnWarping3dThermal::getTangentStiff()
     
     Gmax(1,1) = s(0);
     Gmax(2,2) = s(0);
-    Gmax(3,5) = s(1);
-    Gmax(4,5) = s(2);
-    Gmax(5,3) = s(2);
+    // geometric terms d2(eps)/d(v'')d(phi) = z and d2(eps)/d(w'')d(phi) = -y of the fibre strain
+    // eps = ... - y*phi*w'' + z*phi*v'': with s(1) = -int(sig y), s(2) = -int(sig z) they are
+    // -s(2) and s(1), symmetric (DispBeamColumnWarping3d has s(1), s(2), s(2), s(1): an inconsistent
+    // tangent, Newton then converges only linearly once the moments are large)
+    Gmax(3,5) = -s(2);
+    Gmax(4,5) = s(1);
+    Gmax(5,3) = -s(2);
     Gmax(5,4) = s(1);
     Gmax(6,6) = s(3);
     kbPart2.addMatrixTripleProduct(0.0, N2, Gmax, 1.0);
@@ -692,9 +696,13 @@ DispBeamColumnWarping3dThermal::getInitialBasicStiff()
     const Vector &s = theSections[i]->getStressResultant();
     Gmax(1,1) = s(0);
     Gmax(2,2) = s(0);
-    Gmax(3,5) = s(1);
-    Gmax(4,5) = s(2);
-    Gmax(5,3) = s(2);
+    // geometric terms d2(eps)/d(v'')d(phi) = z and d2(eps)/d(w'')d(phi) = -y of the fibre strain
+    // eps = ... - y*phi*w'' + z*phi*v'': with s(1) = -int(sig y), s(2) = -int(sig z) they are
+    // -s(2) and s(1), symmetric (DispBeamColumnWarping3d has s(1), s(2), s(2), s(1): an inconsistent
+    // tangent, Newton then converges only linearly once the moments are large)
+    Gmax(3,5) = -s(2);
+    Gmax(4,5) = s(1);
+    Gmax(5,3) = -s(2);
     Gmax(5,4) = s(1);
     Gmax(6,6) = s(3);
     kbPart2.addMatrixTripleProduct(0.0, N2, Gmax, 1.0);
