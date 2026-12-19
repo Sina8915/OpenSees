@@ -33,6 +33,7 @@
 #include <CorotCrdTransf3d.h>
 #include <Corot3DBattini.h>
 #include <CorotCrdTransfWarping2d.h>
+#include <CorotCrdTransfWarping3d.h>
 
 static Domain *theTclModelBuilderDomain = 0;
 static TclModelBuilder *theTclModelBuilder = 0;
@@ -153,7 +154,7 @@ TclCommand_addGeomTransf(ClientData clientData, Tcl_Interp *interp,
     }
   }
 
-  else if  (NDM == 3 && NDF == 6) {
+  else if  (NDM == 3 && (NDF == 6 || NDF == 7)) {   // NDF 7: 3D beams with warping DOF (Corotational only)
     int crdTransfTag;
     Vector vecxzPlane(3);                  // vector that defines local xz plane
     Vector jntOffsetI(3), jntOffsetJ(3);   // joint offsets in global coordinates
@@ -225,7 +226,16 @@ TclCommand_addGeomTransf(ClientData clientData, Tcl_Interp *interp,
     
     CrdTransf *crdTransf3d;
     
-    if (strcmp(argv[1],"Linear") == 0)
+    if (NDF == 7) {
+      if (strcmp(argv[1],"Corotational") == 0)
+        crdTransf3d = new CorotCrdTransfWarping3d(crdTransfTag, vecxzPlane, jntOffsetI, jntOffsetJ);
+      else {
+        opserr << "WARNING geomTransf " << argv[1] << " - with ndm 3 and ndf 7 (warping) only Corotational is available\n";
+        return TCL_ERROR;
+      }
+    }
+
+    else if (strcmp(argv[1],"Linear") == 0)
       crdTransf3d = new LinearCrdTransf3d(crdTransfTag, vecxzPlane, jntOffsetI, jntOffsetJ);
     
     else if (strcmp(argv[1],"PDelta") == 0 || strcmp(argv[1],"LinearWithPDelta") == 0)
