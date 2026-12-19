@@ -50,6 +50,7 @@ extern "C" int         OPS_ResetInputNoBuilder(ClientData clientData, Tcl_Interp
 #include <FiberSection2dInt.h>
 #include <FiberSection3d.h>
 #include <FiberSectionAsym3d.h>
+#include <FiberSectionWarping3dThermal.h>
 //#include <FiberSectionGJ.h>
 #include <FiberSectionRepr.h>
 #include <ASDCoupledHinge3D.h>
@@ -89,6 +90,8 @@ using std::ios;
 #include <packages.h>
 
 extern void *OPS_ElasticSection(void);
+extern void *OPS_FiberSectionWarping3dThermal(void);
+extern void *OPS_UniaxialFiber3d(void);
 extern void *OPS_ElasticBDShearSection2d(void);
 extern void *OPS_ElasticWarpingShearSection2d();
 extern void *OPS_ElasticTubeSection3d(void);
@@ -151,6 +154,85 @@ TclCommand_addUCFiberSection (ClientData clientData, Tcl_Interp *interp, int arg
 SectionForceDeformation *
 TclModelBuilderYS_SectionCommand(ClientData clientData, Tcl_Interp *interp, int argc, 
 				 TCL_Char **argv, TclModelBuilder *theTclBuilder);
+
+// ---------------------------------------------------------------------------
+// section FiberWarpingThermal tag -GJ $GJ <-torsion $matTag> <-constGJ> {
+//     fiber yLoc zLoc area matTag <omega>
+//     ...
+// }
+// 3D fibre section with warping (7th DOF) for dispBeamColumnWarpingThermal.
+// Inside the braces only 'fiber' is accepted; omega is the sectorial
+// coordinate of the fibre (default 0).
+// ---------------------------------------------------------------------------
+static FiberSectionWarping3dThermal *theTclWarpingThermalSection = 0;
+
+static int
+TclCommand_fiberWarpingThermal(ClientData clientData, Tcl_Interp *interp, int argc, TCL_Char **argv)
+{
+  if (theTclWarpingThermalSection == 0) {
+    opserr << "WARNING fiber - no FiberWarpingThermal section is being defined\n";
+    return TCL_ERROR;
+  }
+  if (argc < 5) {
+    opserr << "WARNING FiberWarpingThermal - want: fiber yLoc zLoc area matTag <omega>\n";
+    return TCL_ERROR;
+  }
+  OPS_ResetInputNoBuilder(clientData, interp, 1, argc, argv, 0);
+  Fiber *theFiber = (Fiber *)OPS_UniaxialFiber3d();
+  if (theFiber == 0) {
+    opserr << "WARNING FiberWarpingThermal - invalid fiber input\n";
+    return TCL_ERROR;
+  }
+  int res = theTclWarpingThermalSection->addFiber(*theFiber);
+  delete theFiber;     // the section keeps its own copy of the material
+  return (res < 0) ? TCL_ERROR : TCL_OK;
+}
+
+static int
+TclCommand_addFiberSectionWarpingThermal(ClientData clientData, Tcl_Interp *interp, int argc,
+                                         TCL_Char **argv, Domain *theDomain, TclModelBuilder *theTclBuilder)
+{
+  if (theTclBuilder->getNDM() != 3 || theTclBuilder->getNDF() != 7) {
+    opserr << "WARNING section FiberWarpingThermal requires model basic -ndm 3 -ndf 7\n";
+    return TCL_ERROR;
+  }
+  // the last argument is the fibre block unless it is the value of an option
+  bool hasBlock = false;
+  if (argc > 3) {
+    TCL_Char *prev = argv[argc-2];
+    hasBlock = (argv[argc-1][0] != '-') && strcmp(prev, "-GJ") != 0 && strcmp(prev, "-torsion") != 0;
+  }
+  OPS_ResetInputNoBuilder(clientData, interp, 2, hasBlock ? argc-1 : argc, argv, theDomain);
+  FiberSectionWarping3dThermal *theSection = (FiberSectionWarping3dThermal *)OPS_FiberSectionWarping3dThermal();
+  if (theSection == 0) {
+    opserr << "WARNING could not create section FiberWarpingThermal\n";
+    return TCL_ERROR;
+  }
+  if (hasBlock) {
+    // route 'fiber' to this section while the block is evaluated, then restore the usual command
+    Tcl_CmdInfo oldFiber;
+    int hadFiber = Tcl_GetCommandInfo(interp, "fiber", &oldFiber);
+    theTclWarpingThermalSection = theSection;
+    Tcl_CreateCommand(interp, "fiber", TclCommand_fiberWarpingThermal, clientData, (Tcl_CmdDeleteProc *)NULL);
+    int res = Tcl_Eval(interp, argv[argc-1]);
+    theTclWarpingThermalSection = 0;
+    if (hadFiber)
+      Tcl_CreateCommand(interp, "fiber", oldFiber.proc, oldFiber.clientData, oldFiber.deleteProc);
+    else
+      Tcl_DeleteCommand(interp, "fiber");
+    if (res != TCL_OK) {
+      opserr << "WARNING section FiberWarpingThermal - error in the fibre block\n";
+      delete theSection;
+      return TCL_ERROR;
+    }
+  }
+  if (OPS_addSectionForceDeformation(theSection) != true) {
+    opserr << "WARNING could not add section FiberWarpingThermal to the domain\n";
+    delete theSection;
+    return TCL_ERROR;
+  }
+  return TCL_OK;
+}
 
 int
 TclModelBuilderSectionCommand (ClientData clientData, Tcl_Interp *interp, int argc,
@@ -366,6 +448,10 @@ TclModelBuilderSectionCommand (ClientData clientData, Tcl_Interp *interp, int ar
 
 	else if (strcmp(argv[1], "FiberAsym") == 0 || strcmp(argv[1], "fiberSecAsym") == 0)
 		return TclCommand_addFiberSectionAsym (clientData, interp, argc, argv, theTclBuilder); //Xinlong
+
+    else if (strcmp(argv[1],"FiberWarpingThermal") == 0)
+      return TclCommand_addFiberSectionWarpingThermal (clientData, interp, argc, argv,
+						       theDomain, theTclBuilder);
 
     //--- Adding Thermo-mechanical Sections:[BEGIN]   by UoE OpenSees Group ---//  
     else if (strcmp(argv[1],"FiberThermal") == 0 || strcmp(argv[1],"fiberSecThermal") == 0)
