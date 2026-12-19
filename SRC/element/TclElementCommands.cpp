@@ -160,6 +160,7 @@ extern void *OPS_E_SFI(void);   	// C. N. Lopez
 extern void *OPS_MEFI(void);   		// C. N. Lopez
 extern void* OPS_MEFI_3D(void);   		// C. N. Lopez
 extern void *OPS_AxEqDispBeamColumn2d(void);
+extern void *OPS_DispBeamColumnWarping3dThermal(void);
 extern void *OPS_ElastomericBearingBoucWenMod3d(void);
 extern void *OPS_PFEMElement2DBubble(const ID &info);
 extern void *OPS_PFEMElement2Dmini(const ID &info);
@@ -853,6 +854,16 @@ TclModelBuilderElementCommand(ClientData clientData, Tcl_Interp *interp,
     
     void *theEle = OPS_AxEqDispBeamColumn2d();
     if (theEle != 0) 
+      theElement = (Element *)theEle;
+    else {
+      opserr << "TclElementCommand -- unable to create element of type : " << argv[1] << endln;
+      return TCL_ERROR;
+    }
+
+  } else if (strcmp(argv[1], "dispBeamColumnWarpingThermal") == 0) {
+    // 3D displacement-based beam with warping DOF (ndm 3, ndf 7) and thermal action
+    void *theEle = OPS_DispBeamColumnWarping3dThermal();
+    if (theEle != 0)
       theElement = (Element *)theEle;
     else {
       opserr << "TclElementCommand -- unable to create element of type : " << argv[1] << endln;
