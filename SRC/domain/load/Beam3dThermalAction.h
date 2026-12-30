@@ -75,6 +75,10 @@ class Beam3dThermalAction : public ElementalLoad
 		        int theElementTag);
 
   Beam3dThermalAction(int tag, int theElementTag);
+  // per-fibre temperatures: one value for each fibre of the element's sections, in the sections' fibre order
+  // (eleLoad -beamThermal -fiber T1 ... TN). getData() returns [marker, N, T1 ... TN].
+  Beam3dThermalAction(int tag, int theElementTag, const Vector &fiberTemps);
+  static const double perFiberMarker;
 
   Beam3dThermalAction();
 
@@ -103,6 +107,8 @@ class Beam3dThermalAction : public ElementalLoad
  int indicator; //indicator if fireloadpattern was called
   Vector Factors;
   TimeSeries* theSeries;
+  Vector fiberT;      // per-fibre temperatures (indicator 7)
+  Vector fiberTApp;   // applied (x load factor)
 };
 
 #endif
