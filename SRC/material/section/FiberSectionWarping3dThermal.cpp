@@ -367,6 +367,26 @@ FiberSectionWarping3dThermal::getStressResultant(void)
   return *s;
 }
 
+
+// ---- per-fibre temperatures (eleLoad -beamThermal -fiber T1 ... TN) --------------------------------
+// The thermal data is [marker, N, T1 ... TN] (Beam3dThermalAction, indicator 7): fibre i takes T(i+1),
+// in the section's fibre order (see the "fiberLocs" response). Returns 1 for per-fibre data, 0 for the
+// other -beamThermal forms, -1 (with a warning) when N is not the number of fibres: no temperature is set.
+static int
+perFiberThermalData(const Vector &d, int numFibers, int secTag)
+{
+  if (d.Size() < 2 || d(0) != -987654.0)
+    return 0;
+  if ((int)d(1) != numFibers || d.Size() != numFibers + 2) {
+    static int numWarnings = 0;
+    if (numWarnings++ < 10)
+      opserr << "WARNING FiberSectionWarping3dThermal " << secTag << ": -beamThermal -fiber gives " << (int)d(1)
+             << " temperatures for " << numFibers << " fibres; no temperature is applied\n";
+    return -1;
+  }
+  return 1;
+}
+
 // Sets the fibre temperatures from the -beamThermal data (same data and the same
 // fibre-location convention as FiberSection3dThermal) and returns the restrained
 // thermal resultants sum(E A eps_th), sum(-E A eps_th y), sum(-E A eps_th z) (for information).
@@ -375,6 +395,7 @@ FiberSectionWarping3dThermal::getTemperatureStress(const Vector &dataMixed)
 {
   sT.Zero();
   averageThermalElong.Zero();
+  int perFiber = perFiberThermalData(dataMixed, numFibers, this->getTag());
   double sumEA = 0.0, sumEA0 = 0.0, sumA = 0.0, sumElongA = 0.0;
   for (int i = 0; i < numFibers; i++) {
     UniaxialMaterial *theMat = theMaterials[i];
@@ -386,7 +407,8 @@ FiberSectionWarping3dThermal::getTemperatureStress(const Vector &dataMixed)
       elongTangent(theMat, 20.0, 20.0, E, elong);
       fiberEref[i] = E;
     }
-    double T = this->determineFiberTemperature(dataMixed, y, z);
+    double T = (perFiber != 0) ? ((perFiber > 0) ? dataMixed(i + 2) : 0.0)   // per-fibre temperatures
+                               : this->determineFiberTemperature(dataMixed, y, z);
     if (T > fiberTMax[i]) fiberTMax[i] = T;
     fiberT[i] = T;
     elongTangent(theMat, T, fiberTMax[i], E, elong);
@@ -575,7 +597,12 @@ FiberSectionWarping3dThermal::setResponse(const char **argv, int argc, OPS_Strea
     }
     return 0;
   }
-  if (argc > 0 && strcmp(argv[0], "temperature") == 0) {
+  if (argc > 0 && strcmp(argv[0], "fiberLocs") == 0) {
+    // y (as used by -beamThermal), z and area of every fibre, in fibre order (for -beamThermal -fiber)
+    Vector L(numFibers > 0 ? 3 * numFibers : 1);
+    return new MaterialResponse(this, 22, L);
+  }
+  if (argc > 0 && (strcmp(argv[0], "temperature") == 0 || strcmp(argv[0], "fiberTemps") == 0)) {
     Vector T(numFibers > 0 ? numFibers : 1);
     return new MaterialResponse(this, 20, T);
   }
@@ -594,6 +621,15 @@ FiberSectionWarping3dThermal::getResponse(int responseID, Information &sectInfo)
   }
   if (responseID == 21)
     return sectInfo.setDouble(kGJ);
+  if (responseID == 22) {
+    Vector L(numFibers > 0 ? 3 * numFibers : 1);
+    for (int i = 0; i < numFibers; i++) {
+      L(3*i)   = matData[4*i];         // the y of determineFiberTemperature
+      L(3*i+1) = matData[4*i+1];
+      L(3*i+2) = matData[4*i+2];
+    }
+    return sectInfo.setVector(L);
+  }
   return SectionForceDeformation::getResponse(responseID, sectInfo);
 }
 
