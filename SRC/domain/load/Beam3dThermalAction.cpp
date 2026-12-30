@@ -168,6 +168,20 @@ Beam3dThermalAction::Beam3dThermalAction(int tag,
 
 
 
+const double Beam3dThermalAction::perFiberMarker = -987654.0;
+
+// per-fibre temperatures (eleLoad -beamThermal -fiber T1 ... TN)
+Beam3dThermalAction::Beam3dThermalAction(int tag, int theElementTag, const Vector &fiberTemps)
+  :ElementalLoad(tag, LOAD_TAG_Beam3dThermalAction, theElementTag),
+  ThermalActionType(LOAD_TAG_Beam3dThermalAction), theSeries(0),
+  fiberT(fiberTemps), fiberTApp(fiberTemps)
+{
+  for (int i = 0; i < 25; i++) { Temp[i] = 0; TempApp[i] = 0; }
+  for (int i = 0; i < 10; i++) Loc[i] = 0;
+  Factors.Zero();
+  indicator = 7;  // per-fibre temperatures, without path timeseries
+}
+
 Beam3dThermalAction::~Beam3dThermalAction()
 {
   indicator=0;
@@ -191,7 +205,16 @@ Beam3dThermalAction::getData(int &type, double loadFactor)
   //data(22) = T14;
   //data(23) = T15;
   //data(24) = LocZ5;
- if (indicator ==4){
+ if (indicator == 7) {
+	 // per-fibre temperatures: [marker, N, T1 ... TN]
+	 int n = fiberTApp.Size();
+	 data.resize(n + 2);
+	 data(0) = perFiberMarker;
+	 data(1) = n;
+	 for (int i = 0; i < n; i++)
+		 data(i + 2) = fiberTApp(i);
+ }
+ else if (indicator ==4){
 	 //using 9 data points
 	 data.resize(18);
 	  for(int i=0; i<9;i++) {
@@ -231,7 +254,11 @@ Beam3dThermalAction::getData(int &type, double loadFactor)
 void 
 Beam3dThermalAction::applyLoad(const Vector &factors)
 {
-	if (indicator ==4||indicator ==5){
+	if (indicator == 7) {
+	   fiberTApp = fiberT;
+	   fiberTApp *= factors(0);
+	}
+	else if (indicator ==4||indicator ==5){
 	   for(int i=0; i<9 ;i++) {
 		 TempApp[i]= Temp[i]*factors(i);
 	   }
@@ -259,6 +286,9 @@ Beam3dThermalAction::applyLoad(double loadfactor)
 		   //PathTimeSeriesThermal returns absolute temperature;
 		  TempApp[i]=Factors(i);
 		}
+	}else if(indicator == 7) {
+		fiberTApp = fiberT;
+		fiberTApp *= loadfactor;
 	}else if(indicator ==1 || indicator == 6) {
 		for(int i=0;i<25;i++) {
 		  TempApp[i]=Temp[i]*loadfactor;
@@ -298,7 +328,11 @@ Beam3dThermalAction::recvSelf(int commitTag, Channel &theChannel,
 void 
 Beam3dThermalAction::Print(OPS_Stream &s, int flag)
 {
-	if (indicator == 4 || indicator == 5) {
+	if (indicator == 7) {
+		s << "Beam3dThermalAction - per-fibre temperatures: " << fiberTApp.Size() << " fibres\n";
+		s << "  element acted on: " << eleTag << endln;
+	}
+	else if (indicator == 4 || indicator == 5) {
 		s << "Beam3dThermalAction - reference load : " << TempApp[0] << " at bot\n";
 		s << TempApp[8] << " at top\n";
 		s << "  element acted on: " << eleTag << endln;
