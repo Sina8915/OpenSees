@@ -2929,6 +2929,37 @@ TclCommand_addElementalLoad(ClientData clientData, Tcl_Interp *interp, int argc,
 		  double t1, locY1, t2, locY2, t3, locY3, t4, locY4, t5, locY5,
 			  t6, t7, locZ1, t8, t9, locZ2, t10, t11, locZ3, t12, t13, locZ4, t14, t15, locZ5;
 
+		  // per-fibre temperatures: eleLoad -ele $e -type -beamThermal -fiber $T1 ... $TN, one value for each
+		  // fibre of the element's sections, in the sections' fibre order (section response fiberLocs)
+		  if (strcmp(argv[count], "-fiber") == 0) {
+			  count++;
+			  int nT = argc - count;
+			  if (nT < 1) {
+				  opserr << "WARNING eleLoad -beamThermal -fiber: no fibre temperatures given\n";
+				  return TCL_ERROR;
+			  }
+			  Vector fiberTemps(nT);
+			  for (int k = 0; k < nT; k++) {
+				  double T;
+				  if (Tcl_GetDouble(interp, argv[count + k], &T) != TCL_OK) {
+					  opserr << "WARNING eleLoad -beamThermal -fiber: invalid temperature " << argv[count + k] << "\n";
+					  return TCL_ERROR;
+				  }
+				  fiberTemps(k) = T;
+			  }
+			  int loadPatternTag = theTclLoadPattern->getTag();
+			  for (int i = 0; i < theEleTags.Size(); i++) {
+				  theLoad = new Beam3dThermalAction(eleLoadTag, theEleTags(i), fiberTemps);
+				  if (theTclDomain->addElementalLoad(theLoad, loadPatternTag) == false) {
+					  opserr << "WARNING eleLoad - could not add following load to domain:\n ";
+					  opserr << theLoad;
+					  delete theLoad;
+					  return TCL_ERROR;
+				  }
+				  eleLoadTag++;
+			  }
+			  return TCL_OK;
+		  }
 		  // the temperature at each fiber is obtained by interpolating of temperatures at the nearby temperature points.
 		  if (strcmp(argv[count], "-source") == 0) {
 			  count++;
