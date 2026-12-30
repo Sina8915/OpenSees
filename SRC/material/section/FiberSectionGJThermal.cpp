@@ -289,6 +289,26 @@ FiberSectionGJThermal::~FiberSectionGJThermal()
     delete [] Fiber_ElongP;
 }
 
+
+// ---- per-fibre temperatures (eleLoad -beamThermal -fiber T1 ... TN) --------------------------------
+// The thermal data is [marker, N, T1 ... TN] (Beam3dThermalAction, indicator 7): fibre i takes T(i+1),
+// in the section's fibre order (see the "fiberLocs" response). Returns 1 for per-fibre data, 0 for the
+// other -beamThermal forms, -1 (with a warning) when N is not the number of fibres: no temperature is set.
+static int
+perFiberThermalData(const Vector &d, int numFibers, int secTag)
+{
+  if (d.Size() < 2 || d(0) != -987654.0)
+    return 0;
+  if ((int)d(1) != numFibers || d.Size() != numFibers + 2) {
+    static int numWarnings = 0;
+    if (numWarnings++ < 10)
+      opserr << "WARNING FiberSectionGJThermal " << secTag << ": -beamThermal -fiber gives " << (int)d(1)
+             << " temperatures for " << numFibers << " fibres; no temperature is applied\n";
+    return -1;
+  }
+  return 1;
+}
+
 int
 FiberSectionGJThermal::setTrialSectionDeformation (const Vector &deforms)
 {
@@ -306,6 +326,7 @@ FiberSectionGJThermal::setTrialSectionDeformation (const Vector &deforms)
   double d1 = deforms(1);
   double d2 = deforms(2);
   double d3 = deforms(3);
+  int perFiber = perFiberThermalData(dataMixed, numFibers, this->getTag());
 
   for (int i = 0; i < numFibers; i++) {
     UniaxialMaterial *theMat = theMaterials[i];
@@ -315,7 +336,10 @@ FiberSectionGJThermal::setTrialSectionDeformation (const Vector &deforms)
 	double FiberTemperature = 0 ; 
 	double FiberTempMax = 0;
 
-	FiberTemperature = this->determineFiberTemperature( dataMixed, -yi-yBar,zi+zBar);
+	if (perFiber != 0)
+	  FiberTemperature = (perFiber > 0) ? dataMixed(i + 2) : 0.0;   // per-fibre temperatures
+	else
+	  FiberTemperature = this->determineFiberTemperature( dataMixed, -yi-yBar,zi+zBar);
 
 	//---Calculating the Fiber Temperature---end
 
@@ -437,6 +461,7 @@ FiberSectionGJThermal::getTemperatureStress(const Vector& DataMixed)
 {
    AverageThermalElong.Zero();
   dataMixed = DataMixed;
+  int perFiber = perFiberThermalData(dataMixed, numFibers, this->getTag());
 
   double ThermalTangent[1000];
   double DeltaThermalElong[1000];
@@ -461,7 +486,10 @@ FiberSectionGJThermal::getTemperatureStress(const Vector& DataMixed)
 	double FiberTemperature = 0 ; 
 	double FiberTempMax = 0;
 
-	FiberTemperature= this->determineFiberTemperature( dataMixed, -yi, zi);
+	if (perFiber != 0)
+	  FiberTemperature = (perFiber > 0) ? dataMixed(i + 2) : 0.0;   // per-fibre temperatures
+	else
+	  FiberTemperature= this->determineFiberTemperature( dataMixed, -yi, zi);
     // determine material strain and set it
 	double tangent =0.0;
 	double ThermalElongation =0.0;
@@ -931,6 +959,16 @@ FiberSectionGJThermal::setResponse(const char **argv, int argc, OPS_Stream &outp
     return theResponse;
 
 
+  if (argc > 0 && strcmp(argv[0], "fiberLocs") == 0) {
+    // y (as used by -beamThermal), z and area of every fibre, in fibre order (for -beamThermal -fiber)
+    Vector theResponseData(numFibers > 0 ? 3 * numFibers : 1);
+    return new MaterialResponse(this, 30, theResponseData);
+  }
+  if (argc > 0 && strcmp(argv[0], "fiberTemps") == 0) {
+    Vector theResponseData(numFibers > 0 ? numFibers : 1);
+    return new MaterialResponse(this, 31, theResponseData);
+  }
+
   if (argc <=2 || strcmp(argv[0],"fiber") != 0)
     return 0;
 
@@ -1025,8 +1063,26 @@ FiberSectionGJThermal::setResponse(const char **argv, int argc, OPS_Stream &outp
 int
 FiberSectionGJThermal::getResponse(int responseID, Information &sectInfo)
 {
-  // Just call the base class method ... don't need to define
-  // this function, but keeping it here just for clarity
+  if (responseID == 30) {
+    Vector data(numFibers > 0 ? 3 * numFibers : 1);
+    for (int j = 0; j < numFibers; j++) {
+      data(3*j)   = -matData[3*j];       // the y of determineFiberTemperature
+      data(3*j+1) =  matData[3*j+1];
+      data(3*j+2) =  matData[3*j+2];
+    }
+    return sectInfo.setVector(data);
+  }
+  if (responseID == 31) {                // temperatures of the last thermal data
+    Vector data(numFibers > 0 ? numFibers : 1);
+    int perFiber = perFiberThermalData(dataMixed, numFibers, this->getTag());
+    for (int j = 0; j < numFibers; j++) {
+      if (perFiber != 0)
+        data(j) = (perFiber > 0) ? dataMixed(j + 2) : 0.0;
+      else
+        data(j) = this->determineFiberTemperature(dataMixed, -matData[3*j], matData[3*j+1]);
+    }
+    return sectInfo.setVector(data);
+  }
   return SectionForceDeformation::getResponse(responseID, sectInfo);
 }
 
