@@ -731,6 +731,39 @@ int OPS_ElementalLoad()
 	  double t1, locY1, t2, locY2, t3, locY3, t4, locY4, t5, locY5,
 	    t6, t7, locZ1, t8, t9, locZ2, t10, t11, locZ3, t12, t13, locZ4, t14, t15, locZ5;
 	  bool useGrid = false;
+	  // per-fibre temperatures: eleLoad('-ele', e, '-type', '-beamThermal', '-fiber', T1, ..., TN), one value for
+	  // each fibre of the element's sections, in the sections' fibre order (section response 'fiberLocs')
+	  if (OPS_GetNumRemainingInputArgs() > 0) {
+	    const char* opt = OPS_GetString();
+	    if (strcmp(opt, "-fiber") == 0) {
+	      int nT = OPS_GetNumRemainingInputArgs();
+	      if (nT < 1) {
+	        opserr << "WARNING eleLoad -beamThermal -fiber: no fibre temperatures given\n";
+	        return -1;
+	      }
+	      Vector fiberTemps(nT);
+	      double* buf = new double[nT];
+	      if (OPS_GetDoubleInput(&nT, buf) < 0) {
+	        opserr << "WARNING eleLoad -beamThermal -fiber: invalid fibre temperature\n";
+	        delete [] buf;
+	        return -1;
+	      }
+	      for (int k = 0; k < nT; k++) fiberTemps(k) = buf[k];
+	      delete [] buf;
+	      for (int i = 0; i < theEleTags.Size(); i++) {
+	        theLoad = new Beam3dThermalAction(eleLoadTag, theEleTags(i), fiberTemps);
+	        if (theDomain->addElementalLoad(theLoad, loadPatternTag) == false) {
+	          opserr << "WARNING eleLoad - could not add following load to domain:\n ";
+	          opserr << theLoad;
+	          delete theLoad;
+	          return -1;
+	        }
+	        eleLoadTag++;
+	      }
+	      return 0;
+	    }
+	    OPS_ResetCurrentInputArg(locType + 2);   // not -fiber: read the data again from the first value
+	  }
 	  int numdata = OPS_GetNumRemainingInputArgs();
 	  double data[35];
 	  if (numdata == 25) {
